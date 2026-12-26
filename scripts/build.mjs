@@ -40,7 +40,11 @@ function imageTable(group, folder) {
   const relative = target => href(path.posix.relative(folder, target));
   const rows = [];
   for (let index = 0; index < group.length; index += 3) {
-    const cells = group.slice(index,index+3).map(item => `<td align="center" width="33%"><a href="${relative(item.path)}"><img src="${relative(item.preview)}" height="230" alt="${escape(item.title)}"></a><br>${escape(item.title)}<br><a href="${relative(item.path)}">查看原图</a> · <a href="https://raw.githubusercontent.com/sus66618/ai-girls-gallery/main/${item.url}">下载原图</a></td>`);
+    const cells = group.slice(index,index+3).map(item => {
+      const linkHref = item.linkUrl ?? relative(item.path);
+      const linkLabel = item.linkLabel ?? '查看原图';
+      return `<td align="center" width="33%"><a href="${relative(item.path)}"><img src="${relative(item.preview)}" height="230" alt="${escape(item.title)}"></a><br>${escape(item.title)}<br><a href="${linkHref}">${escape(linkLabel)}</a> · <a href="https://raw.githubusercontent.com/sus66618/ai-girls-gallery/main/${item.url}">下载原图</a></td>`;
+    });
     rows.push('<tr>' + cells.join('') + '</tr>');
   }
   return '<table>\n' + rows.join('\n') + '\n</table>';
@@ -70,7 +74,7 @@ const featured = await Promise.all(names.map(async title => {
   const preview = `previews/cover-${coverIds[title]}.webp`;
   await sharp(path.join(root, original)).rotate().resize({height: 600, withoutEnlargement: true})
     .webp({quality: 90}).toFile(path.join(root, preview));
-  return {title, path: original, url: href(original), preview};
+  return {title, path: original, url: href(original), preview, linkUrl: `${href('立绘/' + title)}/`, linkLabel: '查看个人立绘库'};
 }));
 const categoryLinks = categories.map(category => `| [${category}](${href(category)}/) | ${items.filter(item=>item.category===category).length} |`).join('\n');
 const series = [...new Set(items.filter(item=>item.category==='立绘系列').map(item=>item.collection))].map(name=>`[${name}](${href('立绘系列/'+name)}/)`).join(' · ');
