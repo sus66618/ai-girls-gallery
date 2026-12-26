@@ -57,7 +57,21 @@ for (const folder of folders) {
   await fs.writeFile(path.join(root,folder,'README.md'), `# ${heading}\n\n[返回图库首页](${back}) · ${group.length} 张原图\n\n点击缩略图查看原图。打开文件后，可使用 GitHub 的下载按钮保存原文件。\n\n${navigation}\n\n${imageTable(group,folder)}\n`);
 }
 const names = ['GPT','Claude','DeepSeek','Gemini','千问','Grok','Kimi','MiniMax','智谱','混元','豆包（Seed）'];
-const featured = names.map(name => items.find(item => item.category === '立绘' && item.collection === name)).filter(Boolean);
+// 首页单独使用原始立绘，按文件编号匹配，避免新增换装时封面变化。
+const coverIds = {
+  GPT: 202, Claude: 203, DeepSeek: 206, Gemini: 205, 千问: 207,
+  Grok: 201, Kimi: 204, MiniMax: 210, 智谱: 208, 混元: 209, '豆包（Seed）': 211
+};
+const sources = await fs.readdir(path.join(root, '原始立绘'));
+const featured = await Promise.all(names.map(async title => {
+  const matches = sources.filter(file => file.endsWith(`_${coverIds[title]}_1.jpg`));
+  if (matches.length !== 1) throw new Error(`${title} 的封面匹配到 ${matches.length} 张`);
+  const original = '原始立绘/' + matches[0];
+  const preview = `previews/cover-${coverIds[title]}.webp`;
+  await sharp(path.join(root, original)).rotate().resize({height: 600, withoutEnlargement: true})
+    .webp({quality: 90}).toFile(path.join(root, preview));
+  return {title, path: original, url: href(original), preview};
+}));
 const categoryLinks = categories.map(category => `| [${category}](${href(category)}/) | ${items.filter(item=>item.category===category).length} |`).join('\n');
 const series = [...new Set(items.filter(item=>item.category==='立绘系列').map(item=>item.collection))].map(name=>`[${name}](${href('立绘系列/'+name)}/)`).join(' · ');
 const readme = `# AI娘图库 · AI Girls Gallery\n\n**${items.length} 张原始图片 · 11 位 AI 娘 · 13 个服装主题系列**\n\nAI 拟人角色的立绘、换装与故事插画。直接在 GitHub 浏览，点击缩略图查看大图，进入原图页面后点击下载按钮保存。\n\n**[全部原图 ZIP](${repository}/releases/latest/download/ai-girls-all.zip) · [分类压缩包](${repository}/releases/latest) · [使用与来源](USAGE.md)**\n\n## 认识她们\n\n${imageTable(featured,'')}\n\n## 浏览全部作品\n\n| 分类 | 原图数量 |\n| --- | --- |\n${categoryLinks}\n\n### 主题系列\n\n${series}\n\n## 下载\n\n| 压缩包 | 内容 |\n| --- | --- |\n| [全部作品](${repository}/releases/latest/download/ai-girls-all.zip) | 298 张完整原图 |\n| [立绘](${repository}/releases/latest/download/characters.zip) | 91 张 |\n| [立绘系列](${repository}/releases/latest/download/collections.zip) | 143 张 |\n| [插画](${repository}/releases/latest/download/illustrations.zip) | 64 张 |\n\n原始图片合计约 506 MiB。压缩包保留云盘的文件夹层级、文件名和图片格式。仓库的 gallery.json 记录每张原图的尺寸、字节数和 SHA-256。缩略图仅供浏览，下载入口提供原始文件。\n\n## 创作与署名\n\n- 原始角色立绘与设计来自 Bilibili 创作者 **[ZipZipPipe](https://space.bilibili.com/4168597)**。\n- 其他衍生立绘、服装系列与插画由 **sus66618** 策划整理，使用 GPT 生图工具生成，模型名称按整理者提供记为 **Image 2.5**。\n- 整理者对其有权许可的新增生成作品开放免费使用、修改、商用和再分发，无强制署名要求。原始第三方作品和标识依照各自权利人的许可使用，详见 [USAGE.md](USAGE.md)。\n\n喜欢她们的话，欢迎 **Star、分享链接，或者在 Issue 展示二创作品**。\n\n## English\n\nAn open collection of **298 AI girl / AI gijinka artworks**, featuring GPT, Claude, DeepSeek, Gemini, Qwen, Grok, Kimi, MiniMax, GLM, Hunyuan and Seed. Browse character art, themed outfits and illustrations directly on GitHub. Click thumbnails to view originals, or download complete ZIP archives from [Releases](${repository}/releases/latest).\n\nOriginal designs are credited to **ZipZipPipe**. Additional AI-generated artwork is curated by **sus66618**. See [usage and credits](USAGE.md) for permissions. Stars, shares and fan creations are welcome.\n\n## 更新预览\n\n将新图放入三个素材目录后，运行 \`npm ci\` 和 \`npm run build\`，生成缩略图、各级 README 图墙及文件校验清单。预览生成脚本采用 MIT 许可。\n`;
